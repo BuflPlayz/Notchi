@@ -2,7 +2,7 @@ import Foundation
 
 /// A short-lived message the System module shows in compact mode.
 enum SystemToast: Equatable, Sendable {
-    case volume(level: Double, isMuted: Bool)
+    case volume(level: Double, isMuted: Bool, output: AudioOutput = .speakers)
     case brightness(level: Double)
     case charging(BatteryState)
     case lowBattery(BatteryState)

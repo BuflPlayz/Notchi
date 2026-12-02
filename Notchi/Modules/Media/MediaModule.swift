@@ -14,8 +14,16 @@ final class MediaModule: NotchModule {
     private(set) var artwork: NSImage?
     /// The artwork blurred into the glow behind it on the media page, drawn once per track.
     private(set) var artworkGlow: NSImage?
-    /// Accent derived from the artwork; white when there's no artwork or it's grayscale.
-    private(set) var accent: Color = Theme.primary
+    /// The visualizer's and progress bar's color, from the source picked in Settings.
+    var accent: Color {
+        colorSource.color(artworkAccent: artworkAccent, appAccent: appAccent, custom: customColor)
+    }
+    /// The artwork's most vivid hue; nil without artwork or for grayscale artwork.
+    private var artworkAccent: RGB?
+    /// The playing app's icon color.
+    private var appAccent: RGB?
+    private var colorSource = Preferences.mediaColorSource
+    private var customColor = Preferences.mediaCustomColor
     private(set) var liveActivity: LiveActivity?
 
     @ObservationIgnored private let provider: NowPlayingProvider
@@ -50,10 +58,22 @@ final class MediaModule: NotchModule {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.updateAudioCapture()
+                self.updateColorSettings()
                 guard self.showsAllSources != Preferences.showAllMediaSources else { return }
                 self.showsAllSources = Preferences.showAllMediaSources
                 self.apply(Self.filtered(self.latestReport))
             }
+        }
+    }
+
+    /// Follows the color settings live, easing into the new color.
+    private func updateColorSettings() {
+        let source = Preferences.mediaColorSource
+        let custom = Preferences.mediaCustomColor
+        guard source != colorSource || custom != customColor else { return }
+        withAnimation(Motion.content) {
+            colorSource = source
+            customColor = custom
         }
     }
 
@@ -123,6 +143,10 @@ final class MediaModule: NotchModule {
     private func apply(_ newInfo: NowPlayingInfo?) {
         let previous = info
         info = newInfo
+        if newInfo?.sourceBundleIdentifier != previous?.sourceBundleIdentifier {
+            let accent = AppIconAccent.accent(forBundleID: newInfo?.sourceBundleIdentifier)
+            if accent != appAccent { withAnimation(Motion.content) { appAccent = accent } }
+        }
 
         if newInfo?.artworkData != previous?.artworkData {
             // Artwork often arrives a moment after the track; keep the current image until then.
@@ -166,7 +190,7 @@ final class MediaModule: NotchModule {
             withAnimation(Motion.content) {
                 artwork = nil
                 artworkGlow = nil
-                accent = Theme.primary
+                artworkAccent = nil
             }
             return
         }
@@ -179,7 +203,7 @@ final class MediaModule: NotchModule {
             withAnimation(Motion.content) {
                 self.artwork = decoded.map { NSImage(cgImage: $0.image, size: .zero) }
                 self.artworkGlow = glow.map { NSImage(cgImage: $0, size: .zero) }
-                self.accent = decoded?.accent.map { Color(.sRGB, red: $0.red, green: $0.green, blue: $0.blue) } ?? Theme.primary
+                self.artworkAccent = decoded?.accent
             }
         }
     }

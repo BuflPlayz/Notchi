@@ -81,7 +81,7 @@ final class AppEnvironment {
     /// `call:end` (fake calls), `rec:screen` / `rec:audio` / `rec:off` (fake recordings), `callDump` (Notification
     /// Center's windows, to see how a call's alert is built, written to `$TMPDIR`), `focusDump` / `focusTrace` (what the Focus
     /// monitor sees, written to `$TMPDIR`),
-    /// `settings:<tab>` (general, modules, clock, media, system, about), `closeSettings`, `installUpdate:<version>:<dmg path>` (installs a local DMG through the updater), `hud:volume:0.6` / `hud:brightness:0.3` / `hud:mute`, `audioTap` (runs the visualizer's audio tap for 6 s and logs
+    /// `settings:<tab>` (general, modules, clock, media, system, about), `closeSettings`, `installUpdate:<version>:<dmg path>` (installs a local DMG through the updater), `hud:volume:0.6` / `hud:airpods:0.6` / `hud:brightness:0.3` / `hud:mute`, `audioTap` (runs the visualizer's audio tap for 6 s and logs
     /// the result under subsystem `dev.notchi.Notchi`, category `AudioTap`).
     private func installDebugCommands() {
         DistributedNotificationCenter.default().addObserver(

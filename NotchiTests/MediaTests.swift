@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import SwiftUI
 import Testing
 @testable import Notchi
 
@@ -178,5 +179,28 @@ struct MediaModuleTests {
         module.start()
         module.perform(.seek(to: 120))
         #expect(abs((module.info?.elapsed ?? 0) - 120) < 0.5)
+    }
+}
+
+struct MediaColorSourceTests {
+    @Test func hexRoundTrips() {
+        let rgb = RGB(hex: "#FF375F")
+        #expect(rgb?.hex == "#FF375F")
+        #expect(RGB(hex: "1db954")?.hex == "#1DB954")
+        #expect(RGB(hex: "#12345") == nil)
+        #expect(RGB(hex: "zzzzzz") == nil)
+    }
+
+    @Test func eachSourcePicksItsColor() {
+        let artwork = RGB(red: 1, green: 0, blue: 0)
+        let app = RGB(red: 0, green: 1, blue: 0)
+        let custom = RGB(red: 0, green: 0, blue: 1)
+        #expect(MediaColorSource.artwork.color(artworkAccent: artwork, appAccent: app, custom: custom) == artwork.color)
+        #expect(MediaColorSource.app.color(artworkAccent: artwork, appAccent: app, custom: custom) == app.color)
+        #expect(MediaColorSource.custom.color(artworkAccent: artwork, appAccent: app, custom: custom) == custom.color)
+        #expect(MediaColorSource.white.color(artworkAccent: artwork, appAccent: app, custom: custom) == Theme.primary)
+        // No vivid color in the artwork or icon: white.
+        #expect(MediaColorSource.artwork.color(artworkAccent: nil, appAccent: app, custom: custom) == Theme.primary)
+        #expect(MediaColorSource.app.color(artworkAccent: artwork, appAccent: nil, custom: custom) == Theme.primary)
     }
 }

@@ -50,8 +50,8 @@ struct SystemCompactLeading: View {
     var body: some View {
         Group {
             switch module.toast {
-            case .volume(let level, let isMuted):
-                HUDLeading(icon: VolumeHUDIcon(level: level, isMuted: isMuted), value: level, isMuted: isMuted)
+            case .volume(let level, let isMuted, let output):
+                HUDLeading(icon: VolumeHUDIcon(level: level, isMuted: isMuted, output: output), value: level, isMuted: isMuted)
             case .brightness(let level):
                 HUDLeading(icon: BrightnessHUDIcon(level: level), value: level, isMuted: false)
             case .charging(let battery):
@@ -73,7 +73,7 @@ struct SystemCompactTrailing: View {
     var body: some View {
         Group {
             switch module.toast {
-            case .volume(let level, let isMuted):
+            case .volume(let level, let isMuted, _):
                 HUDBar(value: isMuted ? 0 : level)
             case .brightness(let level):
                 HUDBar(value: level)
@@ -156,14 +156,17 @@ struct LevelBar: View {
     }
 }
 
-/// Speaker whose waves fill with the level; bounces when muting or unmuting.
+/// Speaker whose waves fill with the level, or the AirPods playing; bounces when muting or
+/// unmuting, and swaps when the output changes.
 struct VolumeHUDIcon: View {
     let level: Double
     let isMuted: Bool
+    var output: AudioOutput = .speakers
 
     var body: some View {
-        Image(systemName: VolumeSymbol.name(level: level, isMuted: isMuted), variableValue: isMuted ? 0 : max(level, 0.001))
-            .foregroundStyle(Theme.primary)
+        Image(systemName: VolumeSymbol.name(level: level, isMuted: isMuted, output: output), variableValue: isMuted ? 0 : max(level, 0.001))
+            // AirPods have no slashed symbol: muted, they dim instead.
+            .foregroundStyle(isMuted && output != .speakers ? Theme.tertiary : Theme.primary)
             .contentTransition(.symbolEffect(.replace))
             .symbolEffect(.bounce, value: isMuted)
             .frame(width: HUDMetrics.iconWidth, alignment: .leading)
@@ -276,8 +279,9 @@ struct BatteryIcon: View {
 }
 
 enum VolumeSymbol {
-    static func name(level: Double, isMuted: Bool) -> String {
-        isMuted || level == 0 ? "speaker.slash.fill" : "speaker.wave.3.fill"
+    static func name(level: Double, isMuted: Bool, output: AudioOutput = .speakers) -> String {
+        if case .airPods(let model) = output { return model.symbol }
+        return isMuted || level == 0 ? "speaker.slash.fill" : "speaker.wave.3.fill"
     }
 }
 
@@ -302,7 +306,7 @@ struct SystemExpandedView: View {
             HStack(spacing: 16) {
                 NotchSlider(
                     value: module.volume.effectiveLevel,
-                    symbol: VolumeSymbol.name(level: module.volume.level, isMuted: module.volume.isMuted),
+                    symbol: VolumeSymbol.name(level: module.volume.level, isMuted: module.volume.isMuted, output: module.volume.output),
                     isEnabled: module.volume.canChange,
                     onSymbolTap: module.toggleMute,
                     onChange: module.setVolume
@@ -460,6 +464,8 @@ private struct BatteryPreviewRow: View {
         HUDPreviewRow(icon: AnyView(VolumeHUDIcon(level: 0.6, isMuted: false)), value: 0.6, isMuted: false)
         HUDPreviewRow(icon: AnyView(BrightnessHUDIcon(level: 0.3)), value: 0.3, isMuted: false)
         HUDPreviewRow(icon: AnyView(VolumeHUDIcon(level: 0.6, isMuted: true)), value: 0.6, isMuted: true)
+        HUDPreviewRow(icon: AnyView(VolumeHUDIcon(level: 0.45, isMuted: false, output: .airPods(.pro))), value: 0.45, isMuted: false)
+        HUDPreviewRow(icon: AnyView(VolumeHUDIcon(level: 0.7, isMuted: false, output: .airPods(.max))), value: 0.7, isMuted: false)
         BatteryPreviewRow(battery: BatteryState(level: 0.76, isPluggedIn: true, isCharging: true), isLow: false)
         BatteryPreviewRow(battery: BatteryState(level: 0.1, isPluggedIn: false, isCharging: false), isLow: true)
     }

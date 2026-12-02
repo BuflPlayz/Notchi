@@ -11,6 +11,8 @@ enum Preferences {
         static let expandedWidth = "expandedWidth"
         static let showAllMediaSources = "showAllMediaSources"
         static let realAudioVisualizer = "realAudioVisualizer"
+        static let mediaColorSource = "mediaColorSource"
+        static let mediaCustomColor = "mediaCustomColor"
         static let replaceSystemHUD = "replaceSystemHUD"
         static let batteryAlerts = "batteryAlerts"
         static let focusAlerts = "focusAlerts"
@@ -74,12 +76,14 @@ enum Preferences {
         static let openBounce = 60.0
         static let agentTintsGlass = false
         static let callsIncludeBrowsers = false
+        /// Pink, like Music.
+        static let mediaCustomColor = "#FF375F"
     }
 
     /// Every key Notchi stores, for "Reset All Settings".
     static let allKeys = [
         Key.expandDelay, Key.collapseDelay, Key.hapticsEnabled, Key.compactSideWidth, Key.expandedWidth,
-        Key.showAllMediaSources, Key.realAudioVisualizer, Key.replaceSystemHUD, Key.batteryAlerts,
+        Key.showAllMediaSources, Key.realAudioVisualizer, Key.mediaColorSource, Key.mediaCustomColor, Key.replaceSystemHUD, Key.batteryAlerts,
         Key.focusAlerts, Key.focusActivity, Key.openOnHover, Key.islandVisibleWhenIdle, Key.clockShowsPaused, Key.hideInFullScreen, Key.menuBarSafeZone, Key.menuBarStepAsideDelay, Key.bubbleStepAsideDelay, Key.notchDisplay,
         Key.checkForUpdates, Key.skippedUpdateVersion,
         Key.glassClarity, Key.edgeHighlight, Key.glassStyle, Key.notchBlend, Key.notchCornerRadius, Key.notchTopCurve,
@@ -97,6 +101,8 @@ enum Preferences {
             Key.expandedWidth: Default.expandedWidth,
             Key.showAllMediaSources: false,
             Key.realAudioVisualizer: true,
+            Key.mediaColorSource: MediaColorSource.artwork.rawValue,
+            Key.mediaCustomColor: Default.mediaCustomColor,
             Key.replaceSystemHUD: true,
             Key.batteryAlerts: true,
             Key.focusAlerts: true,
@@ -146,6 +152,14 @@ enum Preferences {
     static var showAllMediaSources: Bool { value(Key.showAllMediaSources, default: false) }
     /// Drive the compact visualizer from the actual audio (needs System Audio Recording permission).
     static var realAudioVisualizer: Bool { value(Key.realAudioVisualizer, default: true) }
+    /// Where the Now Playing visualizer and progress bar take their color from.
+    static var mediaColorSource: MediaColorSource {
+        MediaColorSource(rawValue: value(Key.mediaColorSource, default: "")) ?? .artwork
+    }
+    /// The color for `MediaColorSource.custom`.
+    static var mediaCustomColor: RGB {
+        RGB(hex: value(Key.mediaCustomColor, default: Default.mediaCustomColor)) ?? RGB(hex: Default.mediaCustomColor)!
+    }
     /// Take over the volume and brightness keys (needs Accessibility) so Notchi's HUD replaces the system's.
     static var replaceSystemHUD: Bool { value(Key.replaceSystemHUD, default: true) }
     /// Toasts when plugging in and when the battery runs low.

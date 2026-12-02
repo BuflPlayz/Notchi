@@ -137,7 +137,7 @@ final class SystemModule: NotchModule {
             playVolumeFeedback()
             // The volume listener shows the HUD on change; show it here too so presses at 0% or
             // 100% (no change) still give feedback.
-            show(.volume(level: level, isMuted: volume.isMuted && !up), force: true)
+            show(.volume(level: level, isMuted: volume.isMuted && !up, output: volume.output), force: true)
             return true
         case .mute:
             guard volume.canChange else { return false }
@@ -173,18 +173,19 @@ final class SystemModule: NotchModule {
         // The first reading is startup, not a change. While the system HUD is in charge, don't double it.
         defer { hasVolumeReading = true }
         guard hasVolumeReading, isReplacingHUD else { return }
-        show(.volume(level: state.level, isMuted: state.isMuted), force: true)
+        show(.volume(level: state.level, isMuted: state.isMuted, output: state.output), force: true)
     }
 
     #if DEBUG
     /// Shows the HUD or a battery toast without pressing keys or plugging in (debug commands
-    /// `hud:volume:0.6`, `hud:brightness:0.3`, `hud:mute`, `hud:charging:0.76`, `hud:low:0.1`).
+    /// `hud:volume:0.6`, `hud:airpods:0.6`, `hud:brightness:0.3`, `hud:mute`, `hud:charging:0.76`, `hud:low:0.1`).
     func showDebugHUD(_ spec: String) {
         let parts = spec.split(separator: ":")
         let level = parts.count > 1 ? Double(parts[1]) ?? 0.6 : 0.6
         switch parts.first {
         case "brightness": show(.brightness(level: level), force: true)
         case "mute": show(.volume(level: level, isMuted: true), force: true)
+        case "airpods": show(.volume(level: level, isMuted: false, output: .airPods(.pro)), force: true)
         case "charging": show(.charging(BatteryState(level: level, isPluggedIn: true, isCharging: true)), force: true)
         case "low": show(.lowBattery(BatteryState(level: level, isPluggedIn: false, isCharging: false)), force: true)
         default: show(.volume(level: level, isMuted: false), force: true)

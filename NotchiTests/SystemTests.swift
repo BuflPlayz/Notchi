@@ -173,3 +173,30 @@ struct FocusTests {
         #expect(volume.isSameKind(as: nil) == false)
     }
 }
+
+struct AudioOutputTests {
+    @Test func airPodsFromProductID() {
+        #expect(AudioOutput.identify(name: "Deyan’s AirPods Pro", modelUID: "2027 4c") == .airPods(.pro))
+        #expect(AudioOutput.identify(name: "Headphones", modelUID: "200a 4c") == .airPods(.max))
+        #expect(AudioOutput.identify(name: "Mine", modelUID: "2019 4c") == .airPods(.gen4))
+        #expect(AudioOutput.identify(name: "Mine", modelUID: "2013 4c") == .airPods(.gen3))
+    }
+
+    @Test func airPodsFromNameWhenProductUnknown() {
+        #expect(AudioOutput.identify(name: "Sam's AirPods Max", modelUID: "9999 4c") == .airPods(.max))
+        #expect(AudioOutput.identify(name: "AirPods", modelUID: nil) == .airPods(.standard))
+    }
+
+    @Test func otherOutputsAreSpeakers() {
+        #expect(AudioOutput.identify(name: "MacBook Pro Speakers", modelUID: "Speaker") == .speakers)
+        #expect(AudioOutput.identify(name: "LG UltraFine", modelUID: nil) == .speakers)
+        // A known AirPods product ID from another vendor isn't AirPods.
+        #expect(AudioOutput.identify(name: "Speaker", modelUID: "2027 12") == .speakers)
+    }
+
+    @Test func airPodsSymbolInsteadOfSpeaker() {
+        #expect(VolumeSymbol.name(level: 0.5, isMuted: false, output: .airPods(.pro)) == "airpods.pro")
+        #expect(VolumeSymbol.name(level: 0, isMuted: true, output: .airPods(.standard)) == "airpods")
+        #expect(VolumeSymbol.name(level: 0, isMuted: true) == "speaker.slash.fill")
+    }
+}
