@@ -6,6 +6,8 @@ struct MediaArtworkView: View {
     let image: NSImage?
     let size: CGFloat
     let cornerRadius: CGFloat
+    /// Gray or shades of the Now Playing color, per Settings.
+    var tint: ArtworkTint = .original
 
     var body: some View {
         ZStack {
@@ -14,6 +16,7 @@ struct MediaArtworkView: View {
                     .resizable()
                     .interpolation(.high)
                     .aspectRatio(contentMode: .fill)
+                    .artworkTint(tint)
             } else {
                 Theme.controlFill
                 Image(systemName: "music.note")

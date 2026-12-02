@@ -203,4 +203,18 @@ struct MediaColorSourceTests {
         #expect(MediaColorSource.artwork.color(artworkAccent: nil, appAccent: app, custom: custom) == Theme.primary)
         #expect(MediaColorSource.app.color(artworkAccent: artwork, appAccent: nil, custom: custom) == Theme.primary)
     }
+
+    @Test func artworkFollowsTheColor() {
+        let artwork = RGB(red: 1, green: 0, blue: 0)
+        let custom = RGB(red: 0, green: 0, blue: 1)
+        #expect(MediaColorSource.artwork.artworkTint(artworkAccent: artwork, appAccent: nil, custom: custom) == .original)
+        #expect(MediaColorSource.white.artworkTint(artworkAccent: artwork, appAccent: nil, custom: custom) == .gray)
+        #expect(MediaColorSource.custom.artworkTint(artworkAccent: artwork, appAccent: nil, custom: custom) == .shades(of: custom))
+        // A monochrome app icon: gray, like white.
+        #expect(MediaColorSource.app.artworkTint(artworkAccent: artwork, appAccent: nil, custom: custom) == .gray)
+    }
+
+    @Test func presetsAreValidHex() {
+        for preset in MediaColorSource.presets { #expect(RGB(hex: preset)?.hex == preset) }
+    }
 }

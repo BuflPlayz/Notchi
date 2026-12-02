@@ -18,6 +18,10 @@ final class MediaModule: NotchModule {
     var accent: Color {
         colorSource.color(artworkAccent: artworkAccent, appAccent: appAccent, custom: customColor)
     }
+    /// How the album art follows the color setting.
+    var artworkTint: ArtworkTint {
+        colorSource.artworkTint(artworkAccent: artworkAccent, appAccent: appAccent, custom: customColor)
+    }
     /// The artwork's most vivid hue; nil without artwork or for grayscale artwork.
     private var artworkAccent: RGB?
     /// The playing app's icon color.
@@ -121,7 +125,7 @@ final class MediaModule: NotchModule {
 
     func compactLeading() -> AnyView {
         AnyView(
-            MediaArtworkView(image: artwork, size: 22, cornerRadius: 6)
+            MediaArtworkView(image: artwork, size: 22, cornerRadius: 6, tint: artworkTint)
                 .notchMatchedGeometry(id: "media.artwork")
         )
     }

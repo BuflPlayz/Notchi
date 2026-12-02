@@ -40,13 +40,14 @@ private struct NowPlayingView: View {
 
     private var artwork: some View {
         Button(action: module.openSourceApp) {
-            MediaArtworkView(image: module.artwork, size: 84, cornerRadius: 16)
+            MediaArtworkView(image: module.artwork, size: 84, cornerRadius: 16, tint: module.artworkTint)
                 .notchMatchedGeometry(id: "media.artwork")
                 .background {
                     // The artwork's own colors, blurred, as a subtle glow on the black surface.
                     // Pre-blurred at its natural size, which already includes room for the fade.
                     if let glow = module.artworkGlow {
                         Image(nsImage: glow)
+                            .artworkTint(module.artworkTint)
                             .opacity(0.45)
                             .allowsHitTesting(false)
                     }
