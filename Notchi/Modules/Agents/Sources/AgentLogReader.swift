@@ -82,10 +82,9 @@ actor AgentLogReader {
             updates += claudeStatusChanged(at: file)
         }
         let cutoff = Date().addingTimeInterval(-recentWindow)
-        if passive.contains(.codex) {
-            for file in recentFiles(under: paths.codexSessions, since: cutoff) where file.pathExtension == "jsonl" {
-                updates += codexChanged(at: file)
-            }
+        // Read even with Codex's hook installed: the log is where its turns reliably end.
+        for file in recentFiles(under: paths.codexSessions, since: cutoff) where file.pathExtension == "jsonl" {
+            updates += codexChanged(at: file)
         }
         if passive.contains(.gemini) {
             for file in recentFiles(under: paths.geminiChats, since: cutoff) where isGeminiChat(file) {
@@ -107,7 +106,7 @@ actor AgentLogReader {
                 updates += claudeStatusChanged(at: url)
             } else if path.hasPrefix(roots.claudeProjects), url.pathExtension == "jsonl", passive.contains(.claude) {
                 updates += claudeTranscriptChanged(at: url)
-            } else if path.hasPrefix(roots.codex), url.pathExtension == "jsonl", passive.contains(.codex) {
+            } else if path.hasPrefix(roots.codex), url.pathExtension == "jsonl" {
                 updates += codexChanged(at: url)
             } else if path.hasPrefix(roots.gemini), isGeminiChat(url), passive.contains(.gemini) {
                 updates += geminiChanged(at: url)
@@ -200,14 +199,19 @@ actor AgentLogReader {
 
     // MARK: Codex and Gemini
 
+    /// Codex's log, whether or not its hook is installed. With the hook, only the ends of turns are
+    /// passed on: the hook reports the rest, but its Stop doesn't come when a turn is interrupted
+    /// with Esc or Codex quits mid-turn, and the log still says so.
     private func codexChanged(at file: URL) -> [AgentUpdate] {
         guard let sessionID = CodexLog.sessionID(fromFileName: file.lastPathComponent) else { return [] }
         let lines = readNewLines(of: file, startingNear: initialTail)
-        return track(lines.flatMap { line in
+        let updates = track(lines.flatMap { line in
             CodexLog.events(from: line).map {
                 AgentUpdate(kind: .codex, sessionID: sessionID, date: Self.date(of: line) ?? Date(), event: $0)
             }
         }, file: file, kind: .codex, sessionID: sessionID)
+        guard !passive.contains(.codex) else { return updates }
+        return updates.filter { $0.event.isTurnEnd }
     }
 
     private func geminiChanged(at file: URL) -> [AgentUpdate] {
@@ -325,5 +329,19 @@ actor AgentLogReader {
 
     private static func isAlive(_ pid: Int32) -> Bool {
         kill(pid, 0) == 0 || errno == EPERM
+    }
+
+    /// Whether any Codex is running: the CLI, or the app's own `codex` server. Its logs don't say
+    /// when it quits, so with none left, nothing of Codex's can still be working.
+    static func isCodexRunning() -> Bool {
+        var pids = [pid_t](repeating: 0, count: 4096)
+        let count = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
+        guard count > 0 else { return true }   // can't tell: assume it is
+        var name = [CChar](repeating: 0, count: 64)
+        for pid in pids.prefix(Int(count)) where pid > 0 {
+            guard proc_name(pid, &name, UInt32(name.count)) > 0 else { continue }
+            if String(cString: name).lowercased().hasPrefix("codex") { return true }
+        }
+        return false
     }
 }

@@ -266,7 +266,7 @@ enum AgentHookPayload {
             }
             return []
         case "PreCompact", "PreCompress":
-            return [.toolStarted(AgentStep(symbol: "rectangle.compress.vertical", text: "Compacting the conversation"))]
+            return [.compacting(auto: object.string("trigger")?.lowercased() != "manual")]
         case "Stop", "AfterAgent":
             return [.turnEnded(.success)]
         case "StopFailure":

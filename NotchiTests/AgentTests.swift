@@ -341,10 +341,12 @@ struct AgentLogReaderTests {
         #expect(found.map(\.event) == [.seen(title: nil, cwd: "/x/app"), .turnStarted])
         #expect(found.first?.sessionID == "01a16a43-eb58-7d42-85a2-aef3fea8bb3f")
 
-        // Codex hooked: its log is no longer read, and hook events come from the inbox.
+        // Codex hooked: steps come from the inbox, but the log still says when a turn ends.
         await reader.setPassive([.claude, .gemini])
-        try write(#"{"type":"event_msg","payload":{"type":"task_complete"}}"# + "\n", to: rollout, append: true)
+        try write(#"{"type":"event_msg","payload":{"type":"task_started"}}"# + "\n", to: rollout, append: true)
         #expect(await reader.changed([rollout.path]).isEmpty)
+        try write(#"{"type":"event_msg","payload":{"type":"turn_aborted"}}"# + "\n", to: rollout, append: true)
+        #expect(await reader.changed([rollout.path]).map(\.event) == [.turnEnded(.interrupted)])
 
         let event = paths.inbox.appending(path: "codex-123-1.json")
         try write(#"{"session_id":"t1","hook_event_name":"Stop"}"#, to: event)
@@ -467,5 +469,65 @@ struct MascotSpriteTests {
         let strip = try #require(ClawdSprites.strip(from: sprite))
         #expect(strip.reach == 1)
         #expect(SpriteStrip.opaqueBounds(of: strip.frames[0]) == CGRect(x: 0, y: 1, width: 2, height: 2))
+    }
+}
+
+struct AgentCompactionTests {
+    private let start = Date(timeIntervalSince1970: 1_800_000_000)
+
+    @Test func compactingTriggerComesFromTheHook() {
+        #expect(AgentHookPayload.events(name: "PreCompact", object: ["trigger": "auto"]) == [.compacting(auto: true)])
+        #expect(AgentHookPayload.events(name: "PreCompact", object: ["trigger": "manual"]) == [.compacting(auto: false)])
+    }
+
+    @Test func backgroundCompactionWhileIdleShowsNothing() {
+        var session = AgentSession(kind: .claude, sessionID: "s", at: start)
+        session.apply(.compacting(auto: true), at: start)
+        // The busy status it causes isn't a request, nor is going idle again.
+        session.apply(.turnStarted, at: start.addingTimeInterval(1))
+        #expect(!session.isRunning)
+        session.apply(.turnEnded(.success), at: start.addingTimeInterval(5))
+        #expect(session.phase == .idle && session.outcome == nil)
+        // The next request is a request again.
+        session.apply(.turnStarted, at: start.addingTimeInterval(60))
+        #expect(session.isRunning)
+    }
+
+    @Test func busyStatusBeforeTheCompactHookIsUndone() {
+        var session = AgentSession(kind: .claude, sessionID: "s", at: start)
+        session.apply(.turnStarted, at: start)
+        session.apply(.compacting(auto: true), at: start)
+        #expect(!session.isRunning)
+        session.apply(.turnEnded(.success), at: start.addingTimeInterval(5))
+        #expect(session.phase == .idle)
+    }
+
+    @Test func compactionMidRequestIsAStep() {
+        var session = AgentSession(kind: .claude, sessionID: "s", at: start)
+        session.apply(.turnStarted, at: start)
+        session.apply(.toolStarted(AgentStep(symbol: "terminal", text: "Running tests")), at: start)
+        session.apply(.toolFinished, at: start)
+        session.apply(.compacting(auto: true), at: start.addingTimeInterval(1))
+        #expect(session.phase == .working && session.step?.text == "Compacting the conversation")
+    }
+
+    @Test func compactAskedForShows() {
+        var session = AgentSession(kind: .claude, sessionID: "s", at: start)
+        session.apply(.compacting(auto: false), at: start)
+        #expect(session.isRunning && session.step?.text == "Compacting the conversation")
+    }
+
+    @Test func workAfterBackgroundCompactionShows() {
+        var session = AgentSession(kind: .claude, sessionID: "s", at: start)
+        session.apply(.compacting(auto: true), at: start)
+        session.apply(.toolStarted(AgentStep(symbol: "terminal", text: "Running tests")), at: start.addingTimeInterval(2))
+        #expect(session.isRunning && !session.isCompactingInBackground)
+    }
+
+    @MainActor
+    @Test func endsForUnknownSessionsAreDropped() {
+        let agents = AgentsModule()
+        agents.apply([AgentUpdate(kind: .codex, sessionID: "never-seen", date: Date(), event: .turnEnded(.success))])
+        #expect(agents.sessions.isEmpty)
     }
 }

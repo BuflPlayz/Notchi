@@ -106,6 +106,11 @@ final class AgentsModule: NotchActivityGroup {
     func apply(_ updates: [AgentUpdate], live: Bool = true) {
         let now = Date()
         for update in updates {
+            // An end for a session Notchi never saw start (Codex's log, read beside its hook) is no news.
+            if update.event.isEnding,
+               !sessions.contains(where: { $0.id == AgentSession.id(kind: update.kind, sessionID: update.sessionID) }) {
+                continue
+            }
             mascots.load(update.kind)
             let activity = session(for: update)
             let wasRunning = activity.session.isRunning
@@ -159,8 +164,16 @@ final class AgentsModule: NotchActivityGroup {
         sweepTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
-                let updates = await reader.sweep()
+                var updates = await reader.sweep()
                 guard let self, !Task.isCancelled else { return }
+                // Codex gone altogether: none of its requests are still running.
+                let runningCodex = self.sessions.filter { $0.session.kind == .codex && $0.session.isRunning && !$0.session.sessionID.hasPrefix("debug-") }
+                if !runningCodex.isEmpty, !AgentLogReader.isCodexRunning() {
+                    let now = Date()
+                    updates += runningCodex.map {
+                        AgentUpdate(kind: .codex, sessionID: $0.session.sessionID, date: now, event: .turnEnded(.interrupted))
+                    }
+                }
                 self.apply(updates)
                 if !self.sessions.contains(where: { $0.session.isRunning }) { break }
             }

@@ -57,6 +57,9 @@ enum AgentEvent: Equatable, Sendable {
     case thinking
     case toolStarted(AgentStep)
     case toolFinished
+    /// The agent is compacting the conversation: `auto` when it chose to (context running out, or
+    /// Claude Code preparing a summary in the background), not because the user asked with /compact.
+    case compacting(auto: Bool)
     case planUpdated(AgentPlan)
     /// Advances the plan in place (the Claude app's `update_plan` with `advance`, `done` or `start`).
     case planEdited(AgentPlanEdit)
@@ -65,6 +68,15 @@ enum AgentEvent: Equatable, Sendable {
     case turnEnded(AgentOutcome)
     /// The session's process is gone.
     case ended
+}
+
+extension AgentEvent {
+    var isTurnEnd: Bool {
+        if case .turnEnded = self { true } else { false }
+    }
+
+    /// A request or the whole session ending.
+    var isEnding: Bool { isTurnEnd || self == .ended }
 }
 
 /// A relative change to a plan, for tools that send only what changed.
@@ -115,6 +127,10 @@ struct AgentSession: Identifiable, Equatable, Sendable {
     var outcome: AgentOutcome?
     /// Tools used in the current request.
     var toolCount = 0
+    /// The agent is compacting on its own while no request of the user's is under way. That's
+    /// housekeeping, not work to watch: the session stays idle, and the busy spell it causes isn't
+    /// a request (no live activity, no "Done").
+    var isCompactingInBackground = false
     var updatedAt: Date
 
     var id: String { Self.id(kind: kind, sessionID: sessionID) }
@@ -148,6 +164,8 @@ struct AgentSession: Identifiable, Equatable, Sendable {
                 title = URL(filePath: cwd).lastPathComponent
             }
         case .turnStarted:
+            // The busy status a background compaction causes.
+            guard !isCompactingInBackground else { return }
             // Reported twice when hooks and logs both see it; the first one counts.
             guard !isRunning else { return }
             turnStartedAt = date
@@ -159,10 +177,12 @@ struct AgentSession: Identifiable, Equatable, Sendable {
             // A finished plan belongs to the last request; an open one carries on.
             if plan?.isFinished == true { plan = nil }
         case .thinking:
+            isCompactingInBackground = false
             beginIfIdle(at: date)
             phase = .thinking
             prompt = nil
         case .toolStarted(let newStep):
+            isCompactingInBackground = false
             beginIfIdle(at: date)
             phase = .working
             step = newStep
@@ -172,6 +192,20 @@ struct AgentSession: Identifiable, Equatable, Sendable {
             guard isRunning else { return }
             phase = .thinking
             prompt = nil
+        case .compacting(let isAuto):
+            // Mid-request, or asked for with /compact: a step like any other.
+            let hasWork = isRunning && (toolCount > 0 || step != nil || phase == .needsInput)
+            if !isAuto || hasWork {
+                apply(.toolStarted(AgentStep(symbol: "rectangle.compress.vertical", text: "Compacting the conversation")), at: date)
+                return
+            }
+            // On its own: back to idle, if the busy status got here first and started a request.
+            isCompactingInBackground = true
+            if isRunning {
+                phase = .idle
+                step = nil
+                prompt = nil
+            }
         case .planUpdated(let newPlan):
             plan = newPlan.items.isEmpty ? nil : newPlan
         case .planEdited(let edit):
@@ -179,16 +213,19 @@ struct AgentSession: Identifiable, Equatable, Sendable {
             edited.apply(edit)
             plan = edited.items.isEmpty ? nil : edited
         case .needsInput(let reason):
+            isCompactingInBackground = false
             beginIfIdle(at: date)
             phase = .needsInput
             prompt = reason
         case .turnEnded(let how):
+            isCompactingInBackground = false
             guard isRunning else { return }
             phase = how == .interrupted ? .idle : .finished
             outcome = how
             finishedAt = date
             prompt = nil
         case .ended:
+            isCompactingInBackground = false
             if isRunning { phase = .idle }
             prompt = nil
         }
